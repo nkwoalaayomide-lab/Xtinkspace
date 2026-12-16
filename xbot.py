@@ -10,8 +10,8 @@ First run asks for your Groq key, a PIN and a desktop password, then:
 Secrets are saved only on the machine in config.json. Never commit that file.
 Standard library only, nothing to pip install.
 """
-import getpass, hmac, json, os, re, shlex, subprocess, sys, threading, time
-import urllib.error, urllib.request
+import getpass, hmac, http.client, json, os, re, select, shlex, socket, subprocess, sys, threading, time
+import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +20,7 @@ LAUNCHER = os.path.join(HERE, "launcher.html")
 CONTAINER = "selkies"
 IMAGE = "ghcr.io/selkies-project/selkies/desktop:2.0.0-debiantrixie"
 PORT = 8081
+UP_HOST, UP_PORT = "127.0.0.1", int(os.environ.get("XBOT_UP_PORT", "8080"))
 MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 DEFAULT_DESKTOP_URL = "https://8080-agrhvgafzmry75e6ncfdyy355m.instabox.tech"
 TIERS = {"standard": ("2", "3g"), "pro": ("4", "6g")}
@@ -226,30 +227,11 @@ def ask(text):
     return {"say": plan.get("say", "Done."), "did": done}
 
 
-FRAME = {"checked": False, "ok": None, "why": ""}
-
-
-def check_frame():
-    """Can the desktop be shown inside the launcher page?"""
-    try:
-        req = urllib.request.Request(CFG["desktop_url"], headers={"User-Agent": "xtinkspace/1.0"})
-        try:
-            h = urllib.request.urlopen(req, timeout=15).headers
-        except urllib.error.HTTPError as e:
-            h = e.headers
-        why = ""
-        if h.get("X-Frame-Options"):
-            why = "X-Frame-Options: " + h.get("X-Frame-Options")
-        else:
-            m = re.search(r"frame-ancestors([^;]*)", h.get("Content-Security-Policy", ""), re.I)
-            if m and m.group(1).strip() != "*":
-                why = "frame-ancestors" + m.group(1)
-        FRAME.update(checked=True, ok=(why == ""), why=why.strip())
-    except Exception as e:
-        FRAME.update(checked=True, ok=None, why="could not check: " + str(e)[:80])
-
-
 # ---------- web server ----------
+HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
+       "trailers", "transfer-encoding", "upgrade", "content-length"}
+
+
 class H(BaseHTTPRequestHandler):
     def _send(self, code, obj=None, raw=None, ctype="application/json"):
         self.send_response(code)
@@ -265,6 +247,87 @@ class H(BaseHTTPRequestHandler):
         got = self.headers.get("X-Token", "")
         return hmac.compare_digest(got.encode(), CFG["pin"].encode())
 
+    # ----- desktop passthrough: /desk/ and any other path shows the cloud desktop -----
+    def _up_path(self):
+        p = self.path
+        if p == "/desk":
+            return "/"
+        if p.startswith("/desk/"):
+            return p[5:]
+        return p
+
+    def _proxy(self):
+        path = self._up_path()
+        host = urllib.parse.urlparse(CFG["desktop_url"]).netloc
+        if self.headers.get("Upgrade", "").lower() == "websocket":
+            return self._proxy_ws(path, host)
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if n else None
+        hdrs = {k: v for k, v in self.headers.items()
+                if k.lower() not in HOP | {"host", "origin", "accept-encoding", "referer"}}
+        hdrs["Host"] = host
+        if self.headers.get("Origin"):
+            hdrs["Origin"] = CFG["desktop_url"]
+        try:
+            c = http.client.HTTPConnection(UP_HOST, UP_PORT, timeout=60)
+            c.request(self.command, path, body=body, headers=hdrs)
+            r = c.getresponse()
+        except Exception as e:
+            return self._send(502, {"error": "Desktop is not reachable: " + str(e)})
+        self.send_response(r.status)
+        for k, v in r.getheaders():
+            kl = k.lower()
+            if kl in HOP or kl == "x-frame-options":
+                continue
+            if kl == "content-security-policy":
+                v = re.sub(r"frame-ancestors[^;]*;?", "", v).strip()
+                if not v:
+                    continue
+            if kl == "location" and v == "/":
+                v = "/desk/"
+            self.send_header(k, v)
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            while True:
+                chunk = r.read(8192)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        c.close()
+        self.close_connection = True
+
+    def _proxy_ws(self, path, host):
+        try:
+            up = socket.create_connection((UP_HOST, UP_PORT), timeout=10)
+        except Exception as e:
+            return self._send(502, {"error": "Desktop is not reachable: " + str(e)})
+        lines = ["%s %s HTTP/1.1" % (self.command, path)]
+        for k, v in self.headers.items():
+            if k.lower() not in ("host", "origin"):
+                lines.append("%s: %s" % (k, v))
+        lines += ["Host: " + host, "Origin: " + CFG["desktop_url"]]
+        up.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
+        up.settimeout(None)
+        client = self.connection
+        client.settimeout(None)
+        socks = [client, up]
+        try:
+            while True:
+                ready, _, _ = select.select(socks, [], [], 60)
+                if not ready:
+                    continue
+                for s_ in ready:
+                    data = s_.recv(65536)
+                    if not data:
+                        raise EOFError
+                    (up if s_ is client else client).sendall(data)
+        except Exception:
+            pass
+        finally:
+            up.close()
+            self.close_connection = True
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
@@ -273,31 +336,33 @@ class H(BaseHTTPRequestHandler):
         if path == "/ping":
             return self._send(200, {"ok": True})
         if path == "/config":
-            return self._send(200, {"desktop": CFG["desktop_url"], "frame": FRAME})
+            return self._send(200, {"desktop": CFG["desktop_url"]})
         if path == "/status":
             if not self._authed():
                 return self._send(401, {"error": "Wrong PIN."})
             return self._send(200, {"ok": True, "ready": STATE["ready"], "tier": current_tier()})
-        self._send(404, {"error": "not found"})
+        self._proxy()
 
     def do_POST(self):
+        path = self.path.split("?")[0]
+        if path not in ("/tier", "/ask"):
+            return self._proxy()
         if not self._authed():
             return self._send(401, {"error": "Wrong PIN."})
         try:
             n = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(n) or b"{}")
-            path = self.path.split("?")[0]
             if path == "/tier":
                 name = body.get("tier")
                 if name not in TIERS:
                     return self._send(400, {"error": "unknown tier"})
                 set_tier(name)
                 return self._send(200, {"tier": name})
-            if path == "/ask":
-                return self._send(200, ask(str(body.get("text", ""))))
-            self._send(404, {"error": "not found"})
+            return self._send(200, ask(str(body.get("text", ""))))
         except Exception as e:
             self._send(500, {"error": str(e)})
+
+    do_HEAD = do_PUT = do_DELETE = do_OPTIONS = do_PATCH = _proxy
 
     def log_message(self, *a):
         pass
@@ -320,11 +385,10 @@ def main():
         print("(Port 8081 must be published in the InstaBox dashboard.)")
         return
     threading.Thread(target=setup, daemon=True).start()
-    threading.Thread(target=check_frame, daemon=True).start()
     print("Serving on port", PORT, flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
 
 
 if __name__ == "__main__":
     main()
-      
+  
