@@ -11,7 +11,7 @@ Secrets are saved only on the machine in config.json. Never commit that file.
 Standard library only, nothing to pip install.
 """
 import getpass, hmac, json, os, re, shlex, subprocess, sys, threading, time
-import urllib.request
+import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +20,7 @@ LAUNCHER = os.path.join(HERE, "launcher.html")
 CONTAINER = "selkies"
 IMAGE = "ghcr.io/selkies-project/selkies/desktop:2.0.0-debiantrixie"
 PORT = 8081
-MODEL = "llama-3.3-70b-versatile"
+MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 DEFAULT_DESKTOP_URL = "https://8080-agrhvgafzmry75e6ncfdyy355m.instabox.tech"
 TIERS = {"standard": ("2", "3g"), "pro": ("4", "6g")}
 CFG = {}
@@ -164,20 +164,56 @@ def run_action(a, display):
         dexec(str(a.get("cmd", "")), display=display, timeout=15)
 
 
-def ask(text):
-    body = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
-        "response_format": {"type": "json_object"},
-        "temperature": 0.2,
-    }).encode()
+class GroqError(Exception):
+    def __init__(self, code, msg):
+        super().__init__(msg)
+        self.code = code
+
+
+def groq_chat(model, text):
+    payload = {"model": model, "temperature": 0.2,
+               "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]}
+    if "gpt-oss" in model:
+        payload["reasoning_effort"] = "low"
     req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions", data=body,
+        "https://api.groq.com/openai/v1/chat/completions", data=json.dumps(payload).encode(),
         headers={"Authorization": "Bearer " + CFG["groq_key"], "Content-Type": "application/json",
                  "User-Agent": "xtinkspace/1.0"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.load(resp)
-    plan = json.loads(data["choices"][0]["message"]["content"])
+    try:
+        with urllib.request.urlopen(req, timeout=40) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "ignore")
+        try:
+            msg = json.loads(raw)["error"]["message"]
+        except Exception:
+            msg = raw[:200]
+        raise GroqError(e.code, msg)
+
+
+def parse_plan(txt):
+    m = re.search(r"\{.*\}", txt or "", re.S)
+    if m:
+        try:
+            return json.loads(m.group(0))
+        except ValueError:
+            pass
+    return {"say": (txt or "Done.").strip()[:300], "actions": []}
+
+
+def ask(text):
+    data, last = None, None
+    for model in MODELS:
+        try:
+            data = groq_chat(model, text)
+            break
+        except GroqError as e:
+            last = e
+            if e.code not in (400, 404):
+                break
+    if data is None:
+        raise RuntimeError("Groq error %s: %s" % (last.code, last))
+    plan = parse_plan(data["choices"][0]["message"].get("content"))
     display = get_display()
     done = []
     for a in (plan.get("actions") or [])[:8]:
@@ -188,6 +224,29 @@ def ask(text):
             done.append("error: " + str(e))
             break
     return {"say": plan.get("say", "Done."), "did": done}
+
+
+FRAME = {"checked": False, "ok": None, "why": ""}
+
+
+def check_frame():
+    """Can the desktop be shown inside the launcher page?"""
+    try:
+        req = urllib.request.Request(CFG["desktop_url"], headers={"User-Agent": "xtinkspace/1.0"})
+        try:
+            h = urllib.request.urlopen(req, timeout=15).headers
+        except urllib.error.HTTPError as e:
+            h = e.headers
+        why = ""
+        if h.get("X-Frame-Options"):
+            why = "X-Frame-Options: " + h.get("X-Frame-Options")
+        else:
+            m = re.search(r"frame-ancestors([^;]*)", h.get("Content-Security-Policy", ""), re.I)
+            if m and m.group(1).strip() != "*":
+                why = "frame-ancestors" + m.group(1)
+        FRAME.update(checked=True, ok=(why == ""), why=why.strip())
+    except Exception as e:
+        FRAME.update(checked=True, ok=None, why="could not check: " + str(e)[:80])
 
 
 # ---------- web server ----------
@@ -214,7 +273,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/ping":
             return self._send(200, {"ok": True})
         if path == "/config":
-            return self._send(200, {"desktop": CFG["desktop_url"]})
+            return self._send(200, {"desktop": CFG["desktop_url"], "frame": FRAME})
         if path == "/status":
             if not self._authed():
                 return self._send(401, {"error": "Wrong PIN."})
@@ -261,9 +320,11 @@ def main():
         print("(Port 8081 must be published in the InstaBox dashboard.)")
         return
     threading.Thread(target=setup, daemon=True).start()
+    threading.Thread(target=check_frame, daemon=True).start()
     print("Serving on port", PORT, flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
 
 
 if __name__ == "__main__":
     main()
+      
