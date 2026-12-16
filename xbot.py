@@ -71,20 +71,43 @@ def load_config(interactive):
             f.write("config.json\nxbot.log\n")
 
 
-def ensure_desktop():
-    r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER],
+DESKTOP_W, DESKTOP_H = 1280, 720   # the cloud laptop is always a landscape screen
+
+
+def container_env():
+    r = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", CONTAINER],
                        capture_output=True, text=True)
-    if r.returncode == 0:
+    return r.stdout if r.returncode == 0 else None
+
+
+def run_desktop(pw):
+    subprocess.run(["docker", "run", "-d", "--name", CONTAINER, "--restart", "unless-stopped",
+                    "--shm-size=2g", "-p", "8080:8080", "-e", "PASSWD=" + pw,
+                    "-e", "SELKIES_ENABLE_HTTPS=false",
+                    "-e", "SELKIES_ALLOWED_ORIGINS=" + CFG["desktop_url"],
+                    "-e", "SELKIES_MANUAL_WIDTH=%d" % DESKTOP_W,
+                    "-e", "SELKIES_MANUAL_HEIGHT=%d" % DESKTOP_H, IMAGE], check=True)
+
+
+def ensure_desktop():
+    env = container_env()
+    if env is not None and "SELKIES_MANUAL_WIDTH=" in env:
+        r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER],
+                           capture_output=True, text=True)
         if r.stdout.strip() != "true":
             subprocess.run(["docker", "start", CONTAINER])
         print("Desktop container is ready.")
         return
+    if env is not None:   # older desktop: rebuild it as a fixed landscape screen, keeping the same password
+        m = re.search(r"^PASSWD=(.*)$", env, re.M)
+        pw = m.group(1) if m else getpass.getpass("Choose a password for your desktop login: ").strip()
+        print("Upgrading your desktop to a landscape laptop screen...")
+        subprocess.run(["docker", "rm", "-f", CONTAINER])
+        run_desktop(pw)
+        return
     pw = getpass.getpass("Choose a password for your desktop login: ").strip()
     print("Starting the cloud desktop (the first download takes a few minutes)...")
-    subprocess.run(["docker", "run", "-d", "--name", CONTAINER, "--restart", "unless-stopped",
-                    "--shm-size=2g", "-p", "8080:8080", "-e", "PASSWD=" + pw,
-                    "-e", "SELKIES_ENABLE_HTTPS=false",
-                    "-e", "SELKIES_ALLOWED_ORIGINS=" + CFG["desktop_url"], IMAGE], check=True)
+    run_desktop(pw)
 
 
 def is_running():
@@ -391,4 +414,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-  
