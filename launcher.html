@@ -18,16 +18,19 @@
   * { box-sizing:border-box; }
   html { background:var(--cobalt); }
   body { margin:0; min-height:100vh; background:var(--cobalt); color:var(--chalk); font-family:var(--body);
-         padding:max(18px,env(safe-area-inset-top)) 16px max(0px,env(safe-area-inset-bottom)); display:flex; justify-content:center; }
+         padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left)); display:flex; justify-content:center; }
   .app { width:min(100%,480px); display:flex; flex-direction:column; min-height:calc(100vh - 18px); }
   button { font:inherit; cursor:pointer; border:0; }
   :focus-visible { outline:3px solid var(--mint); outline-offset:3px; }
+  .hide { display:none !important; }
 
   /* top bar */
-  .top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .top { grid-area:top; display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .brand { font-family:var(--display); font-weight:800; font-size:26px; letter-spacing:-.02em; margin:0; }
+  .tools { display:flex; gap:8px; align-items:center; }
   .pill { white-space:nowrap; display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:99px; background:var(--cobalt-deep);
           color:var(--chalk); font-size:14px; font-weight:500; }
+  .fs { width:38px; height:38px; border-radius:99px; background:var(--cobalt-deep); color:var(--chalk); font-size:17px; }
   .dot { width:9px; height:9px; border-radius:50%; background:#aab3ff; }
   .pill.ok .dot { background:var(--mint); box-shadow:0 0 0 4px rgba(124,242,193,.25); }
   .pill.bad .dot { background:var(--orange); }
@@ -47,31 +50,27 @@
             background-image:radial-gradient(120% 90% at 100% 0%,rgba(124,242,193,.22),transparent 55%),
                              radial-gradient(90% 80% at 0% 100%,rgba(35,56,232,.55),transparent 60%); }
   .host { position:absolute; left:12px; top:10px; font-size:12px; color:#9aa6e8; }
-  .screen h2 { font-family:var(--display); font-weight:600; font-size:clamp(15px,4.4vw,19px); margin:0 0 10px; letter-spacing:-.01em; }
-  .go { background:var(--orange); color:var(--ink); font-weight:700; font-size:clamp(14px,4vw,16px); padding:13px 20px; border-radius:12px;
-        transition:transform .15s; }
+  .screen h2, .vidle h2 { font-family:var(--display); font-weight:600; font-size:clamp(15px,4.4vw,19px); margin:0 0 10px; letter-spacing:-.01em; }
+  .go { background:var(--orange); color:var(--ink); font-weight:700; font-size:clamp(14px,4vw,16px); padding:13px 20px; border-radius:12px; transition:transform .15s; }
   .go:active { transform:scale(.97); }
   .mini { display:flex; gap:8px; justify-content:center; }
   .mini button { padding:10px 14px; border-radius:10px; font-weight:700; font-size:14px; background:var(--chalk); color:var(--ink); }
   .mini button.end { background:transparent; color:var(--chalk); box-shadow:inset 0 0 0 1.5px var(--line); }
   .base { height:13px; background:linear-gradient(#e6e8f0,#bfc4d4); border-radius:0 0 22px 22px; margin:0 -3.5%; position:relative; }
-  .base::after { content:''; position:absolute; left:50%; top:0; width:22%; height:5px; transform:translateX(-50%);
-                 background:#aab0c4; border-radius:0 0 8px 8px; }
-  .hide { display:none !important; }
+  .base::after { content:''; position:absolute; left:50%; top:0; width:22%; height:5px; transform:translateX(-50%); background:#aab0c4; border-radius:0 0 8px 8px; }
 
   /* size switch */
-  .size { margin:22px 0 4px; display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--cobalt-deep); padding:5px; border-radius:16px; }
+  .size { grid-area:size; margin:22px 0 4px; display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--cobalt-deep); padding:5px; border-radius:16px; }
   .size button { background:transparent; color:var(--chalk); padding:12px 8px; border-radius:12px; text-align:left; transition:background .2s; }
   .size button b { display:block; font-family:var(--display); font-size:17px; font-weight:600; }
   .size button span { font-size:13px; color:#b9c1ff; }
   .size button.on { background:var(--chalk); color:var(--ink); }
   .size button.on span { color:#4a5280; }
-  .note { min-height:20px; margin:8px 4px 0; font-size:13px; color:#c9cfff; }
-  .note a { color:var(--mint); }
+  .note { grid-area:note; min-height:20px; margin:8px 4px 0; font-size:13px; color:#c9cfff; }
 
-  /* xbot sheet */
-  .xbot { margin:22px -16px 0; flex:1; background:var(--chalk); color:var(--ink); border-radius:28px 28px 0 0; padding:20px 18px max(18px,env(safe-area-inset-bottom));
-          display:flex; flex-direction:column; }
+  /* xbot */
+  .xbot { grid-area:xbot; margin:22px -16px 0; flex:1; background:var(--chalk); color:var(--ink); border-radius:28px 28px 0 0;
+          padding:20px 18px max(18px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
   .xhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
   .xhead h2 { font-family:var(--display); font-size:22px; font-weight:800; margin:0; letter-spacing:-.02em; }
   .gear { background:#E5E8F4; color:var(--ink); width:40px; height:40px; border-radius:12px; font-size:18px; }
@@ -88,16 +87,43 @@
   .ibtn { width:50px; border-radius:14px; background:#E5E8F4; color:var(--ink); font-size:18px; }
   .send { background:var(--cobalt); color:var(--chalk); font-weight:700; padding:0 18px; border-radius:14px; }
 
+  /* desktop pane (landscape only) */
+  .view { grid-area:view; display:none; position:relative; background:var(--ink); border-radius:18px; overflow:hidden;
+          align-items:center; justify-content:center; text-align:center; padding:16px;
+          background-image:radial-gradient(120% 90% at 100% 0%,rgba(124,242,193,.2),transparent 55%),
+                           radial-gradient(90% 80% at 0% 100%,rgba(35,56,232,.55),transparent 60%); }
+  .vidle p { color:#b9c1ff; font-size:13px; margin:12px auto 0; max-width:26em; }
+  .view iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
+  .vbar { position:absolute; top:8px; right:8px; display:flex; gap:6px; z-index:2; }
+  .vbar a, .vbar button { background:rgba(11,18,48,.78); color:var(--chalk); font-size:13px; font-weight:600; padding:8px 12px; border-radius:10px; text-decoration:none; }
+
   /* settings sheet */
   .scrim { position:fixed; inset:0; background:rgba(11,18,48,.55); display:flex; align-items:flex-end; justify-content:center; z-index:20; }
-  .sheet { background:var(--chalk); color:var(--ink); width:min(100%,480px); border-radius:24px 24px 0 0; padding:22px 18px max(22px,env(safe-area-inset-bottom)); }
+  .sheet { background:var(--chalk); color:var(--ink); width:min(100%,480px); max-height:100dvh; overflow-y:auto; border-radius:24px 24px 0 0; padding:22px 18px max(22px,env(safe-area-inset-bottom)); }
   .sheet h3 { font-family:var(--display); font-size:21px; margin:0 0 14px; }
   .sheet label { display:block; font-size:14px; font-weight:500; margin:12px 0 6px; }
   .sheet input { width:100%; border:0; background:#E5E8F4; border-radius:12px; padding:13px; font:inherit; font-size:16px; color:var(--ink); }
   .sheet .row { display:flex; gap:8px; margin-top:18px; }
   .sheet .row button { flex:1; padding:14px; border-radius:12px; font-weight:700; }
+  .sheet .embed { font-size:13px; color:#4a5280; margin:14px 0 0; }
   .save { background:var(--cobalt); color:var(--chalk); } .close { background:#E5E8F4; color:var(--ink); }
 
+  /* phone on its side: Xbot on the left, cloud laptop on the right */
+  @media (orientation:landscape) and (max-height:600px) {
+    body { padding-top:max(10px,env(safe-area-inset-top)); padding-bottom:10px; }
+    .app { width:100%; max-width:none; height:calc(100dvh - 20px); min-height:0; display:grid;
+           grid-template-columns:minmax(290px,36%) 1fr; grid-template-rows:auto auto auto minmax(0,1fr); gap:8px 12px;
+           grid-template-areas:"top view" "size view" "note view" "xbot view"; }
+    .brand { font-size:21px; }
+    .lead, .stage, .chips { display:none; }
+    .size { margin:0; } .size button { padding:7px 10px; } .size button b { font-size:15px; } .size button span { display:none; }
+    .note { margin:0 4px; min-height:0; }
+    .xbot { margin:0; border-radius:18px; padding:12px; min-height:0; }
+    .xhead { margin-bottom:6px; } .xhead h2 { font-size:18px; } .gear { width:34px; height:34px; }
+    .log { min-height:0; max-height:none; }
+    .compose input { padding:11px; } .ibtn { width:44px; }
+    .view { display:flex; }
+  }
   @media (prefers-reduced-motion:reduce) { .lid { animation:none; } .laptop { transition:none; } }
 </style>
 </head>
@@ -106,7 +132,10 @@
 
   <header class="top">
     <h1 class="brand">Xtinkspace</h1>
-    <button class="pill" id="pill" title="Check the server again"><span class="dot"></span><span id="pilltext">Checking</span></button>
+    <div class="tools">
+      <button class="fs" id="fs" aria-label="Landscape mode" title="Landscape mode">⛶</button>
+      <button class="pill" id="pill" title="Check the server again"><span class="dot"></span><span id="pilltext">Checking</span></button>
+    </div>
   </header>
 
   <p class="lead">A powerful laptop in the cloud, on any device you already own.</p>
@@ -155,6 +184,16 @@
       <button class="send" id="send">Send</button>
     </div>
   </section>
+
+  <section class="view" id="view" aria-label="Cloud desktop">
+    <div class="vidle" id="vIdle">
+      <h2>Your cloud laptop</h2>
+      <button class="go" id="vGo">Connect to Beast</button>
+      <p id="vmsg"></p>
+    </div>
+    <iframe id="vFrame" class="hide" title="Cloud desktop" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+    <div class="vbar hide" id="vBar"><a id="vTab" target="_blank" rel="noopener">New tab</a><button id="vEnd">Disconnect</button></div>
+  </section>
 </div>
 
 <div class="scrim hide" id="scrim">
@@ -164,6 +203,7 @@
     <input id="xtoken" type="password" placeholder="The PIN you chose during setup">
     <label for="url">Desktop link</label>
     <input id="url" inputmode="url" placeholder="https://8080-….instabox.tech">
+    <p class="embed" id="embedmsg"></p>
     <div class="row"><button class="close" id="close">Cancel</button><button class="save" id="save">Save changes</button></div>
   </div>
 </div>
@@ -177,6 +217,8 @@ const store = {
 $('url').value = store.get('xs_url');
 $('xtoken').value = store.get('xs_xtoken');
 const clean = s => s.trim().replace(/\/+$/, '');
+const LAND = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
+let frameOK = true;
 
 /* settings sheet */
 const openSheet = () => $('scrim').classList.remove('hide');
@@ -201,13 +243,19 @@ async function check() {
 }
 $('pill').onclick = check;
 (async function init() {
-  if (!$('url').value) {
-    try { const c = await (await fetch('/config')).json(); $('url').value = c.desktop; } catch (e) {}
-  }
+  try {
+    const c = await (await fetch('/config')).json();
+    if (!$('url').value) $('url').value = c.desktop;
+    if (c.frame) {
+      frameOK = c.frame.ok !== false;
+      $('embedmsg').textContent = c.frame.ok === false ? 'Embedding: blocked by the host (' + c.frame.why + ')'
+        : c.frame.ok ? 'Embedding: allowed' : 'Embedding: ' + (c.frame.why || 'still checking');
+    }
+  } catch (e) {}
   check();
 })();
 
-/* connect */
+/* connect: new tab in portrait, inside the page in landscape */
 let desk = null;
 function openDesktop() {
   const u = clean($('url').value);
@@ -221,6 +269,31 @@ $('reopen').onclick = openDesktop;
 $('disc').onclick = () => {
   try { if (desk) desk.close(); } catch(e) {}
   desk = null; $('live').classList.add('hide'); $('idle').classList.remove('hide'); check();
+};
+
+function connectInPage() {
+  const u = clean($('url').value);
+  if (!u) return openSheet();
+  $('vTab').href = u;
+  if (!frameOK) {
+    window.open(u, 'xtinkspace_desktop');
+    $('vmsg').textContent = 'Your host does not allow the desktop inside this page, so it opened in a new tab. Use the Xbot panel here to send commands.';
+    return;
+  }
+  $('vFrame').src = u;
+  $('vFrame').classList.remove('hide'); $('vBar').classList.remove('hide'); $('vIdle').classList.add('hide');
+}
+$('vGo').onclick = connectInPage;
+$('vEnd').onclick = () => {
+  $('vFrame').src = 'about:blank';
+  $('vFrame').classList.add('hide'); $('vBar').classList.add('hide'); $('vIdle').classList.remove('hide'); check();
+};
+
+/* landscape button: full screen and lock sideways where the browser allows it */
+$('fs').onclick = async () => {
+  try { await document.documentElement.requestFullscreen(); } catch(e) {}
+  try { await screen.orientation.lock('landscape'); }
+  catch(e) { $('tiermsg').textContent = 'Turn on auto-rotate in your phone settings, then turn the phone sideways.'; }
 };
 
 /* Xbot server */
@@ -285,4 +358,5 @@ if (!SR) { $('mic').classList.add('hide'); } else {
 }
 </script>
 </body>
-</html>
+                  </html>
+                  
