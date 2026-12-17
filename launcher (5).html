@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Xtinkspace</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2338E8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cobalt:#2338E8; --cobalt-deep:#1A2BB8; --ink:#0B1230; --chalk:#F5F6FA;
+    --orange:#FF8A3D; --mint:#7CF2C1; --line:rgba(255,255,255,.18);
+    --display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+    --body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html { background:var(--cobalt); }
+  body { margin:0; min-height:100vh; background:var(--cobalt); color:var(--chalk); font-family:var(--body);
+         padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left)); display:flex; justify-content:center; }
+  .app { width:min(100%,480px); display:flex; flex-direction:column; min-height:calc(100vh - 18px); }
+  button { font:inherit; cursor:pointer; border:0; }
+  :focus-visible { outline:3px solid var(--mint); outline-offset:3px; }
+  .hide { display:none !important; }
+
+  /* top bar */
+  .top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .brand { font-family:var(--display); font-weight:800; font-size:26px; letter-spacing:-.02em; margin:0; }
+  .tools { display:flex; gap:8px; align-items:center; }
+  .pill { white-space:nowrap; display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:99px; background:var(--cobalt-deep);
+          color:var(--chalk); font-size:14px; font-weight:500; }
+  .fs { width:38px; height:38px; border-radius:99px; background:var(--cobalt-deep); color:var(--chalk); font-size:17px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#aab3ff; }
+  .pill.ok .dot { background:var(--mint); box-shadow:0 0 0 4px rgba(124,242,193,.25); }
+  .pill.bad .dot { background:var(--orange); }
+
+  .lead { font-family:var(--display); font-weight:600; font-size:clamp(25px,7vw,32px); line-height:1.12; letter-spacing:-.02em;
+          margin:26px 0 26px; max-width:15em; }
+
+  /* the laptop */
+  .stage { perspective:1100px; }
+  .laptop { margin:0 auto; width:var(--w,76%); transition:width .55s cubic-bezier(.3,1.2,.4,1); }
+  .laptop.pro { --w:100%; }
+  .lid { background:var(--chalk); border-radius:16px 16px 5px 5px; padding:3.4% 3.4% 4.4%;
+         transform-origin:50% 100%; animation:open 1.1s cubic-bezier(.2,.9,.25,1) both; }
+  @keyframes open { from { transform:rotateX(-78deg); } to { transform:rotateX(0); } }
+  .screen { position:relative; background:var(--ink); border-radius:7px; aspect-ratio:16/10; overflow:hidden;
+            display:grid; place-items:center; text-align:center; padding:12px;
+            background-image:radial-gradient(120% 90% at 100% 0%,rgba(124,242,193,.22),transparent 55%),
+                             radial-gradient(90% 80% at 0% 100%,rgba(35,56,232,.55),transparent 60%); }
+  .host { position:absolute; left:12px; top:10px; font-size:12px; color:#9aa6e8; }
+  .screen h2, .vidle h2 { font-family:var(--display); font-weight:600; font-size:clamp(15px,4.4vw,19px); margin:0 0 10px; letter-spacing:-.01em; }
+  .go { background:var(--orange); color:var(--ink); font-weight:700; font-size:clamp(14px,4vw,16px); padding:13px 20px; border-radius:12px; transition:transform .15s; }
+  .go:active { transform:scale(.97); }
+  .mini { display:flex; gap:8px; justify-content:center; }
+  .mini button { padding:10px 14px; border-radius:10px; font-weight:700; font-size:14px; background:var(--chalk); color:var(--ink); }
+  .mini button.end { background:transparent; color:var(--chalk); box-shadow:inset 0 0 0 1.5px var(--line); }
+  .base { height:13px; background:linear-gradient(#e6e8f0,#bfc4d4); border-radius:0 0 22px 22px; margin:0 -3.5%; position:relative; }
+  .base::after { content:''; position:absolute; left:50%; top:0; width:22%; height:5px; transform:translateX(-50%); background:#aab0c4; border-radius:0 0 8px 8px; }
+
+  /* size switch */
+  .size { margin:22px 0 4px; display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--cobalt-deep); padding:5px; border-radius:16px; }
+  .size button { background:transparent; color:var(--chalk); padding:12px 8px; border-radius:12px; text-align:left; transition:background .2s; }
+  .size button b { display:block; font-family:var(--display); font-size:17px; font-weight:600; }
+  .size button span { font-size:13px; color:#b9c1ff; }
+  .size button.on { background:var(--chalk); color:var(--ink); }
+  .size button.on span { color:#4a5280; }
+  .note { min-height:20px; margin:8px 4px 0; font-size:13px; color:#c9cfff; }
+
+  /* xbot */
+  .xbot { margin:22px -16px 0; flex:1; background:var(--chalk); color:var(--ink); border-radius:28px 28px 0 0;
+          padding:20px 18px max(18px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
+  .xhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .xhead h2 { font-family:var(--display); font-size:22px; font-weight:800; margin:0; letter-spacing:-.02em; }
+  .gear { background:#E5E8F4; color:var(--ink); width:40px; height:40px; border-radius:12px; font-size:18px; }
+  .log { flex:1; min-height:170px; max-height:42vh; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:2px 0 10px; }
+  .b { max-width:86%; padding:10px 14px; border-radius:16px; font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
+  .b.bot { background:#E5E8F4; border-bottom-left-radius:5px; align-self:flex-start; }
+  .b.me { background:var(--cobalt); color:var(--chalk); border-bottom-right-radius:5px; align-self:flex-end; }
+  .b.err { background:#FFE3D2; color:#7a2b00; align-self:flex-start; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:2px 0 12px; }
+  .chip { background:transparent; color:var(--cobalt); box-shadow:inset 0 0 0 1.5px var(--cobalt); padding:8px 13px; border-radius:99px; font-size:14px; font-weight:500; }
+  .compose { display:flex; gap:8px; }
+  .compose input { flex:1; min-width:0; border:0; background:#E5E8F4; color:var(--ink); border-radius:14px; padding:14px; font:inherit; font-size:16px; }
+  .compose input::placeholder { color:#6b7399; }
+  .ibtn { width:50px; border-radius:14px; background:#E5E8F4; color:var(--ink); font-size:18px; }
+  .send { background:var(--cobalt); color:var(--chalk); font-weight:700; padding:0 18px; border-radius:14px; }
+
+
+  /* cloud desktop with Xbot floating on the right */
+  .desk { position:fixed; inset:0; z-index:30; background:#000; }
+  .desk iframe { width:100%; height:100%; border:0; display:block; }
+  .dtools { position:absolute; top:max(8px,env(safe-area-inset-top)); left:max(8px,env(safe-area-inset-left)); display:flex; gap:6px; z-index:2; }
+  .dtools a, .dtools button { background:rgba(11,18,48,.8); color:var(--chalk); font-size:13px; font-weight:600; padding:8px 12px; border-radius:10px; text-decoration:none; }
+  .fab { position:absolute; right:max(12px,env(safe-area-inset-right)); bottom:max(14px,env(safe-area-inset-bottom)); z-index:3; width:58px; height:58px; border-radius:50%;
+         background:var(--orange); color:var(--ink); font-family:var(--display); font-weight:800; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+  .xbot.docked { position:absolute; z-index:3; flex:none; margin:0; right:max(10px,env(safe-area-inset-right)); bottom:max(10px,env(safe-area-inset-bottom));
+                 width:min(340px,88vw); height:min(68%,470px); border-radius:20px; padding:14px; box-shadow:0 14px 44px rgba(0,0,0,.5); }
+  .xbot.docked .log { min-height:0; max-height:none; }
+  .xbot.docked .chips, .xbot.docked .gear { display:none; }
+  .collapse { display:none; background:#E5E8F4; color:var(--ink); width:36px; height:36px; border-radius:12px; font-size:15px; }
+  .xbot.docked .collapse { display:block; }
+
+  /* phone held upright (or rotation locked): turn the laptop screen sideways so it feels like a real laptop */
+  .hint { position:absolute; left:50%; top:max(54px,env(safe-area-inset-top)); transform:translateX(-50%); z-index:4; background:rgba(11,18,48,.85); color:var(--chalk);
+          padding:10px 16px; border-radius:99px; font-size:14px; font-weight:500; white-space:nowrap; pointer-events:none; }
+  @media (orientation:portrait) {
+    .desk { inset:auto; top:0; left:0; width:100vh; width:100dvh; height:100vw; transform-origin:top left; transform:rotate(90deg) translateY(-100%); }
+  }
+
+  /* circular touch mouse */
+  .touch { position:absolute; inset:0; z-index:1; touch-action:none; }
+  .touch.off, .tbar.off { display:none; }
+  .ring { position:absolute; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; border:3px solid var(--orange);
+          background:rgba(255,138,61,.16); box-shadow:0 0 0 2px rgba(11,18,48,.55), 0 6px 18px rgba(0,0,0,.4); pointer-events:none; }
+  .ring::after { content:''; position:absolute; left:50%; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--orange); }
+  .tbar { position:absolute; left:max(10px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); z-index:3; display:flex; gap:6px; }
+  .tbar button { background:rgba(11,18,48,.85); color:var(--chalk); min-width:46px; height:46px; padding:0 12px; border-radius:12px; font-size:14px; font-weight:600; touch-action:none; }
+
+  /* settings sheet */
+  .scrim { position:fixed; inset:0; background:rgba(11,18,48,.55); display:flex; align-items:flex-end; justify-content:center; z-index:40; }
+  .sheet { background:var(--chalk); color:var(--ink); width:min(100%,480px); max-height:100dvh; overflow-y:auto; border-radius:24px 24px 0 0; padding:22px 18px max(22px,env(safe-area-inset-bottom)); }
+  .sheet h3 { font-family:var(--display); font-size:21px; margin:0 0 14px; }
+  .sheet label { display:block; font-size:14px; font-weight:500; margin:12px 0 6px; }
+  .sheet input { width:100%; border:0; background:#E5E8F4; border-radius:12px; padding:13px; font:inherit; font-size:16px; color:var(--ink); }
+  .sheet .row { display:flex; gap:8px; margin-top:18px; }
+  .sheet .row button { flex:1; padding:14px; border-radius:12px; font-weight:700; }
+  .sheet .embed { font-size:13px; color:#4a5280; margin:14px 0 0; }
+  .save { background:var(--cobalt); color:var(--chalk); } .close { background:#E5E8F4; color:var(--ink); }
+
+  @media (prefers-reduced-motion:reduce) { .lid { animation:none; } .laptop { transition:none; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <h1 class="brand">Xtinkspace</h1>
+    <div class="tools">
+      <button class="fs" id="fs" aria-label="Landscape mode" title="Landscape mode">⛶</button>
+      <button class="pill" id="pill" title="Check the server again"><span class="dot"></span><span id="pilltext">Checking</span></button>
+    </div>
+  </header>
+
+  <p class="lead">A powerful laptop in the cloud, on any device you already own.</p>
+
+  <section class="stage" aria-label="Your cloud laptop">
+    <div class="laptop" id="laptop">
+      <div class="lid">
+        <div class="screen">
+          <span class="host">beast-01</span>
+          <div id="idle">
+            <h2>Your cloud laptop</h2>
+            <button class="go" id="go">Connect to Beast</button>
+          </div>
+          </div>
+      </div>
+      <div class="base"></div>
+    </div>
+  </section>
+
+  <div class="size" role="group" aria-label="Laptop size">
+    <button id="t-standard" class="on"><b>Standard</b><span>2 CPUs, 3 GB RAM</span></button>
+    <button id="t-pro"><b>Pro Beast</b><span>4 CPUs, 6 GB RAM</span></button>
+  </div>
+  <p class="note" id="tiermsg"></p>
+
+  <div id="xslot"><section class="xbot" id="xbot" aria-label="Xbot assistant">
+    <div class="xhead">
+      <h2>Xbot</h2>
+      <button class="collapse" id="collapse" aria-label="Hide Xbot">✕</button>
+      <button class="gear" id="gear" aria-label="Settings">⚙</button>
+    </div>
+    <div class="log" id="log">
+      <div class="b bot">Hi, I’m Xbot. Tell me what to do on your laptop and I’ll do it.</div>
+    </div>
+    <div class="chips" id="chips">
+      <button class="chip">Open the browser</button>
+      <button class="chip">Search for jollof rice recipes</button>
+      <button class="chip">Open a terminal</button>
+    </div>
+    <div class="compose">
+      <input id="msg" placeholder="Ask Xbot…" autocomplete="off">
+      <button class="ibtn" id="mic" aria-label="Speak to Xbot">🎤</button>
+      <button class="send" id="send">Send</button>
+    </div>
+  </section></div>
+</div>
+
+<div class="desk hide" id="desk">
+  <iframe id="dFrame" title="Cloud desktop" allow="fullscreen; clipboard-read; clipboard-write; autoplay"></iframe>
+  <div class="touch" id="touch"><div class="ring" id="ring"></div></div>
+  <div class="dtools"><button id="dExit">Exit</button><button id="dTouch">Touch: on</button><a id="dDirect" target="_blank" rel="noopener">Direct link</a></div>
+  <div class="tbar" id="tbar"><button id="bRight">Right click</button><button id="bDouble">Double click</button><button id="bUp" aria-label="Scroll up">▲</button><button id="bDown" aria-label="Scroll down">▼</button></div>
+  <button class="fab hide" id="fab" aria-label="Open Xbot">Xbot</button>
+  <div class="hint hide" id="hint">Turn your phone to the left</div>
+</div>
+
+<div class="scrim hide" id="scrim">
+  <div class="sheet" role="dialog" aria-label="Settings">
+    <h3>Settings</h3>
+    <label for="xtoken">Your PIN</label>
+    <input id="xtoken" type="password" placeholder="The PIN you chose during setup">
+    <label for="url">Desktop link</label>
+    <input id="url" inputmode="url" placeholder="https://8080-….instabox.tech">
+    <div class="row"><button class="close" id="close">Cancel</button><button class="save" id="save">Save changes</button></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d='') { try { return localStorage.getItem(k) || d; } catch(e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch(e) {} }
+};
+$('url').value = store.get('xs_url');
+$('xtoken').value = store.get('xs_xtoken');
+const clean = s => s.trim().replace(/\/+$/, '');
+
+/* settings sheet */
+const openSheet = () => $('scrim').classList.remove('hide');
+const closeSheet = () => $('scrim').classList.add('hide');
+$('gear').onclick = openSheet;
+$('close').onclick = closeSheet;
+$('scrim').addEventListener('click', e => { if (e.target === $('scrim')) closeSheet(); });
+$('save').onclick = () => {
+  store.set('xs_url', clean($('url').value));
+  store.set('xs_xtoken', $('xtoken').value.trim());
+  closeSheet(); check(); refreshTier();
+};
+
+/* server status */
+function setPill(cls, text) { $('pill').className = 'pill ' + cls; $('pilltext').textContent = text; }
+async function check() {
+  const u = clean($('url').value);
+  if (!u) return setPill('bad', 'Add desktop link');
+  setPill('', 'Checking');
+  try { await fetch(u, { mode:'no-cors', cache:'no-store' }); setPill('ok', 'Beast is awake'); }
+  catch (e) { setPill('bad', 'Beast asleep, retry'); }
+}
+$('pill').onclick = check;
+(async function init() {
+  try {
+    const c = await (await fetch('/config')).json();
+    if (!$('url').value) $('url').value = c.desktop;
+  } catch (e) {}
+  check();
+})();
+
+/* circular touch mouse: drag the ring to move, tap to click, hold for right click, swipe to scroll */
+const layer = $('touch'), ring = $('ring');
+let ringPos = { x: 0, y: 0 }, touchOn = true;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function screenRect() {
+  try {
+    let best = null, area = 0;
+    $('dFrame').contentDocument.querySelectorAll('canvas,video').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.width * r.height > area) { area = r.width * r.height; best = r; }
+    });
+    if (best && area > 10000) return best;
+  } catch (e) {}
+  return { left: 0, top: 0, width: layer.offsetWidth, height: layer.offsetHeight };
+}
+function frac(x, y) {
+  const r = screenRect();
+  return { x: clamp((x - r.left) / r.width, 0, 1), y: clamp((y - r.top) / r.height, 0, 1) };
+}
+function placeRing(x, y) {
+  ringPos = { x: clamp(x, 0, layer.offsetWidth), y: clamp(y, 0, layer.offsetHeight) };
+  ring.style.left = ringPos.x + 'px'; ring.style.top = ringPos.y + 'px';
+}
+function centerRing() { placeRing(layer.offsetWidth / 2, layer.offsetHeight / 2); }
+function ptr(body) {
+  const token = $('xtoken').value.trim();
+  if (!token) { openSheet(); return; }
+  fetch('/pointer', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Token':token }, body:JSON.stringify(body), keepalive:true }).catch(() => {});
+}
+let lastMove = 0;
+function moveTo(x, y, force) {
+  const now = Date.now();
+  if (force || now - lastMove > 70) { lastMove = now; ptr({ a:'move', ...frac(x, y) }); }
+}
+function click(b, d) { ptr({ a:'click', b, d, ...frac(ringPos.x, ringPos.y) }); if (navigator.vibrate) navigator.vibrate(15); }
+let scrollAcc = 0, scrollTimer = null;
+function queueScroll(n) {
+  scrollAcc += n;
+  if (scrollTimer) return;
+  scrollTimer = setTimeout(() => {
+    if (scrollAcc) ptr({ a:'scroll', n:scrollAcc, ...frac(ringPos.x, ringPos.y) });
+    scrollAcc = 0; scrollTimer = null;
+  }, 70);
+}
+
+let g = null;
+layer.addEventListener('pointerdown', e => {
+  layer.setPointerCapture(e.pointerId);
+  const x = e.offsetX, y = e.offsetY;
+  const onRing = Math.hypot(x - ringPos.x, y - ringPos.y) < 48;
+  g = { id:e.pointerId, mode:onRing ? 'ring' : 'free', sx:x, sy:y, ly:y, acc:0, moved:false, done:false,
+        ox:ringPos.x - x, oy:ringPos.y - y, long:null };
+  if (g.mode === 'ring') g.long = setTimeout(() => { if (!g.moved) { g.done = true; click(3); } }, 550);
+});
+layer.addEventListener('pointermove', e => {
+  if (!g || e.pointerId !== g.id) return;
+  const x = e.offsetX, y = e.offsetY;
+  if (Math.hypot(x - g.sx, y - g.sy) > 8) { g.moved = true; clearTimeout(g.long); }
+  if (g.mode === 'ring') {
+    if (g.moved) { placeRing(x + g.ox, y + g.oy); moveTo(ringPos.x, ringPos.y); }
+  } else if (g.moved) {
+    g.acc += y - g.ly; g.ly = y;
+    const steps = Math.trunc(g.acc / 26);
+    if (steps) { g.acc -= steps * 26; queueScroll(-steps); }   // finger up scrolls down
+  }
+});
+function endTouch(e) {
+  if (!g || e.pointerId !== g.id) return;
+  clearTimeout(g.long);
+  if (!g.moved && !g.done && e.type === 'pointerup') {
+    if (g.mode === 'free') placeRing(g.sx, g.sy);
+    click(1);
+  } else if (g.mode === 'ring' && g.moved) {
+    moveTo(ringPos.x, ringPos.y, true);
+  }
+  g = null;
+}
+layer.addEventListener('pointerup', endTouch);
+layer.addEventListener('pointercancel', endTouch);
+
+$('bRight').onclick = () => click(3);
+$('bDouble').onclick = () => click(1, true);
+function holdScroll(btn, n) {
+  let t = null;
+  const stop = () => { clearInterval(t); t = null; };
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); ptr({ a:'scroll', n, ...frac(ringPos.x, ringPos.y) }); t = setInterval(() => ptr({ a:'scroll', n, ...frac(ringPos.x, ringPos.y) }), 140); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+}
+holdScroll($('bUp'), -3); holdScroll($('bDown'), 3);
+
+function setTouch(on) {
+  touchOn = on;
+  layer.classList.toggle('off', !on); $('tbar').classList.toggle('off', !on);
+  $('dTouch').textContent = 'Touch: ' + (on ? 'on' : 'off');
+}
+$('dTouch').onclick = () => setTouch(!touchOn);
+window.addEventListener('resize', () => { if (!$('desk').classList.contains('hide')) centerRing(); });
+
+/* connect: the desktop opens inside this page, with Xbot floating on the right */
+const xbotEl = $('xbot');
+function setXbotOpen(open) {
+  xbotEl.classList.toggle('hide', !open);
+  $('fab').classList.toggle('hide', open);
+}
+async function goLandscape() {
+  try { await document.documentElement.requestFullscreen(); } catch(e) {}
+  try { await screen.orientation.lock('landscape'); } catch(e) {}
+}
+function enterDesk() {
+  const u = clean($('url').value);
+  if (!u) return openSheet();
+  $('dDirect').href = u;
+  $('dFrame').src = '/desk/';
+  $('desk').classList.remove('hide');
+  $('desk').appendChild(xbotEl);
+  xbotEl.classList.add('docked');
+  setXbotOpen(true);
+  setTouch(true);
+  requestAnimationFrame(centerRing);
+  goLandscape();   // switches the phone to landscape where the browser allows it
+  if (window.innerHeight > window.innerWidth) {   // still upright: the screen is turned for you, so tilt the phone
+    $('hint').classList.remove('hide');
+    setTimeout(() => $('hint').classList.add('hide'), 4500);
+  }
+}
+function exitDesk() {
+  unlockScreen();
+  $('dFrame').src = 'about:blank';
+  $('desk').classList.add('hide');
+  xbotEl.classList.remove('docked', 'hide');
+  $('xslot').appendChild(xbotEl);
+  check();
+}
+$('go').onclick = enterDesk;
+$('dExit').onclick = exitDesk;
+$('fab').onclick = () => { setXbotOpen(true); $('msg').focus(); };
+$('collapse').onclick = () => setXbotOpen(false);
+
+/* sideways button: full screen and lock landscape where the browser allows it; tap again to undo */
+async function unlockScreen() {
+  try { screen.orientation.unlock(); } catch(e) {}
+  try { if (document.fullscreenElement) await document.exitFullscreen(); } catch(e) {}
+}
+$('fs').onclick = async () => {
+  if (document.fullscreenElement) return unlockScreen();
+  try { await document.documentElement.requestFullscreen(); } catch(e) {}
+  try { await screen.orientation.lock('landscape'); }
+  catch(e) { $('tiermsg').textContent = 'Turn on auto-rotate in your phone settings, then turn the phone sideways.'; }
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { try { screen.orientation.unlock(); } catch(e) {} } });
+
+/* Xbot server */
+async function xcall(path, body) {
+  const token = $('xtoken').value.trim();
+  if (!token) { const e = new Error('Enter your PIN in settings first.'); e.setup = true; throw e; }
+  const res = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type':'application/json', 'X-Token':token },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) { const e = new Error(data.error || 'Request failed'); e.setup = res.status === 401; throw e; }
+  return data;
+}
+
+/* laptop size */
+function showTier(t) {
+  $('t-standard').classList.toggle('on', t !== 'pro');
+  $('t-pro').classList.toggle('on', t === 'pro');
+  $('laptop').classList.toggle('pro', t === 'pro');
+}
+async function refreshTier() {
+  if (!$('xtoken').value) return;
+  try { const s = await xcall('/status'); showTier(s.tier); $('tiermsg').textContent = s.ready ? '' : 'Xbot is still getting ready, give it a minute.'; }
+  catch (e) { $('tiermsg').textContent = ''; }
+}
+async function pickTier(name) {
+  showTier(name);
+  $('tiermsg').textContent = 'Resizing your laptop…';
+  try { await xcall('/tier', { tier:name }); $('tiermsg').textContent = name === 'pro' ? 'Pro Beast is on. Your laptop has more power now.' : 'Back to Standard.'; }
+  catch (e) { $('tiermsg').textContent = e.message; if (e.setup) openSheet(); }
+}
+$('t-standard').onclick = () => pickTier('standard');
+$('t-pro').onclick = () => pickTier('pro');
+refreshTier();
+
+/* chat */
+function bubble(text, cls) {
+  const d = document.createElement('div'); d.className = 'b ' + cls; d.textContent = text;
+  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; return d;
+}
+async function sendMsg(text) {
+  text = (text || $('msg').value).trim(); if (!text) return;
+  $('msg').value = ''; $('chips').classList.add('hide');
+  bubble(text, 'me');
+  const wait = bubble('Working on it…', 'bot');
+  try { const r = await xcall('/ask', { text }); wait.remove(); bubble(r.say, 'bot'); }
+  catch (e) { wait.remove(); bubble(e.message, 'err'); if (e.setup) openSheet(); }
+}
+$('send').onclick = () => sendMsg();
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter') sendMsg(); });
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => sendMsg(c.textContent));
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { $('mic').classList.add('hide'); } else {
+  $('mic').onclick = () => {
+    const r = new SR(); r.lang = 'en-US';
+    r.onresult = e => sendMsg(e.results[0][0].transcript);
+    r.start();
+  };
+}
+</script>
+</body>
+</html>
