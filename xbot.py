@@ -167,6 +167,64 @@ def setup():
         print("setup error:", e, flush=True)
 
 
+
+class Pointer:
+    """Moves, clicks and scrolls the cloud desktop's mouse (one long-lived shell, so it is fast)."""
+
+    def __init__(self):
+        self.p = None
+        self.w, self.h = DESKTOP_W, DESKTOP_H
+        self.lock = threading.Lock()
+
+    def _ensure(self):
+        if self.p and self.p.poll() is None:
+            return
+        self.p = subprocess.Popen(
+            ["docker", "exec", "-i", "-u", "ubuntu", "-e", "DISPLAY=" + get_display(), CONTAINER, "bash"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.p.stdin.write("xdotool getdisplaygeometry 2>/dev/null || echo 1280 720\n")
+        self.p.stdin.flush()
+        try:
+            w, h = self.p.stdout.readline().split()
+            self.w, self.h = int(w), int(h)
+        except Exception:
+            pass
+
+    def _write(self, cmd):
+        self._ensure()
+        self.p.stdin.write(cmd + "\n")
+        self.p.stdin.flush()
+
+    def do(self, a):
+        act = a.get("a")
+        x = min(max(float(a.get("x", 0.5)), 0.0), 1.0)
+        y = min(max(float(a.get("y", 0.5)), 0.0), 1.0)
+        with self.lock:
+            px, py = int(x * (self.w - 1)), int(y * (self.h - 1))
+            if act == "move":
+                cmd = "xdotool mousemove %d %d" % (px, py)
+            elif act == "click":
+                btn = 3 if int(a.get("b", 1)) == 3 else 1
+                rep = 2 if a.get("d") else 1
+                cmd = "xdotool mousemove %d %d click --repeat %d --delay 90 %d" % (px, py, rep, btn)
+            elif act == "scroll":
+                n = max(-12, min(12, int(a.get("n", 0))))
+                if n == 0:
+                    return
+                cmd = "xdotool mousemove %d %d click --repeat %d --delay 15 %d" % (
+                    px, py, abs(n), 5 if n > 0 else 4)   # n > 0 scrolls down
+            else:
+                raise ValueError("unknown pointer action")
+            try:
+                self._write(cmd)
+            except (BrokenPipeError, OSError):
+                self.p = None
+                self._write(cmd)
+
+
+POINTER = Pointer()
+
+
 def run_action(a, display):
     t = a.get("type")
     if t == "open_app":
@@ -368,13 +426,16 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
-        if path not in ("/tier", "/ask"):
+        if path not in ("/tier", "/ask", "/pointer"):
             return self._proxy()
         if not self._authed():
             return self._send(401, {"error": "Wrong PIN."})
         try:
             n = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(n) or b"{}")
+            if path == "/pointer":
+                POINTER.do(body)
+                return self._send(200, {"ok": True})
             if path == "/tier":
                 name = body.get("tier")
                 if name not in TIERS:
@@ -414,3 +475,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+  
